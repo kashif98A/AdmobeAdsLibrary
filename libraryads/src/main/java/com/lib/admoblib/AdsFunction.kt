@@ -9,7 +9,6 @@ import android.os.Build
 import androidx.cardview.widget.CardView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.lib.admoblib.appOpen.AppOpenAd
-import kotlin.system.exitProcess
 
 
 fun Context.isNetworkConnected(): Boolean {
@@ -37,8 +36,9 @@ fun showBottomSheetDialog(context: Activity, bottomSheetDialog: BottomSheetDialo
     val exitBtn = bottomSheetDialog.findViewById<CardView>(R.id.exitCard)
     exitBtn?.setOnClickListener {
         bottomSheetDialog.dismiss()
+        // Close every screen of the app. Don't kill the process (the old exitProcess(0)):
+        // that can drop analytics/Crashlytics events and database writes not yet saved.
         context.finishAffinity()
-        exitProcess(0)
     }
     bottomSheetDialog.show()
 }
