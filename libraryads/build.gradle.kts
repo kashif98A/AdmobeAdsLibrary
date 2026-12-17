@@ -57,12 +57,17 @@ dependencies {
     implementation(libs.app.update)
 }
 
+// JitPack coordinate: com.github.kashif98A.AdmobeAdsLibrary:libraryads:<tag>
 publishing {
     publications {
         register<MavenPublication>("release") {
-            groupId = "com.github.kashif98A"
-            artifactId = "AdmobeAdsLibrary"
-            version = "1.0.0"
+            groupId = "com.github.kashif98A.AdmobeAdsLibrary"
+            artifactId = "libraryads"
+            // JitPack builds a git tag and passes it in VERSION; local builds use
+            // libVersion from gradle.properties (e.g. ./gradlew publishToMavenLocal).
+            version = System.getenv("VERSION")
+                ?: project.findProperty("libVersion") as String?
+                ?: "local-SNAPSHOT"
 
             afterEvaluate {
                 from(components["release"])

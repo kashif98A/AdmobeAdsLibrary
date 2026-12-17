@@ -49,11 +49,22 @@ while also offering a sample project to demonstrate its usage.
     }
    }
     ```
-Add the following to your `build.gradle` file in the `dependencies` section:
+Add **one** of the following to your `build.gradle` file in the `dependencies` section
+(replace `<version>` with the latest [release tag](https://github.com/kashif98A/AdmobeAdsLibrary/tags)):
 
  ```Kotlin
-   implementation ("com.github.kashif98A:AdmobeAdsLibrary:2.0.6")
+   // Classic library (minSdk 21): banners, interstitials, app-open, native views, UMP
+   implementation ("com.github.kashif98A.AdmobeAdsLibrary:libraryads:<version>")
+
+   // OR the Next-Gen AdMob SDK module (minSdk 24, Hilt + Firebase Remote Config).
+   // It pulls in :adsImp (shared contracts) automatically.
+   implementation ("com.github.kashif98A.AdmobeAdsLibrary:ads:<version>")
    ```
+
+> **Upgrading from 2.0.9 or earlier:** the repository now publishes several modules, so the old
+> coordinate `com.github.kashif98A:AdmobeAdsLibrary:<version>` resolves to *all* modules at once
+> (including the Next-Gen one, which needs minSdk 24). Switch to the per-module coordinate above.
+> Tags up to `2.0.9` keep working with the old coordinate.
 
 2. **Sync your project** with Gradle files.
 

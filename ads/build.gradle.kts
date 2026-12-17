@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.androidLibrary)
     alias(libs.plugins.jetbrainsKotlinAndroid)
+    id("maven-publish")
     alias(libs.plugins.hiltAndroid)
     alias(libs.plugins.ksp)
 }
@@ -42,6 +43,11 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+        }
+    }
     buildFeatures {
         viewBinding = true
         buildConfig = true
@@ -82,4 +88,23 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+}
+
+// JitPack coordinate: com.github.kashif98A.AdmobeAdsLibrary:ads:<tag>
+publishing {
+    publications {
+        register<MavenPublication>("release") {
+            groupId = "com.github.kashif98A.AdmobeAdsLibrary"
+            artifactId = "ads"
+            // JitPack builds a git tag and passes it in VERSION; local builds use
+            // libVersion from gradle.properties (e.g. ./gradlew publishToMavenLocal).
+            version = System.getenv("VERSION")
+                ?: project.findProperty("libVersion") as String?
+                ?: "local-SNAPSHOT"
+
+            afterEvaluate {
+                from(components["release"])
+            }
+        }
+    }
 }
