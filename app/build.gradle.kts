@@ -14,7 +14,8 @@ android {
 
     defaultConfig {
         applicationId = "com.kashifali.admobadslibrary"
-        minSdk = 21
+        // play-services-ads 24.x (via :libraryads) requires minSdk 23.
+        minSdk = 23
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
@@ -90,7 +91,6 @@ dependencies {
 
     // ---- legacy flavor: classic GMA SDK stack ----
     "legacyImplementation"(project(":libraryads"))
-    "legacyImplementation"(libs.play.services.ads.lite)
 
     // ---- nextgen flavor: Next-Gen Ads module (+ MVVM helpers) ----
     "nextgenImplementation"(project(":ads"))

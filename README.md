@@ -53,7 +53,7 @@ Add **one** of the following to your `build.gradle` file in the `dependencies` s
 (replace `<version>` with the latest [release tag](https://github.com/kashif98A/AdmobeAdsLibrary/tags)):
 
  ```Kotlin
-   // Classic library (minSdk 21): banners, interstitials, app-open, native views, UMP
+   // Classic library (minSdk 23): banners, interstitials, app-open, native views, UMP
    implementation ("com.github.kashif98A.AdmobeAdsLibrary:libraryads:<version>")
 
    // OR the Next-Gen AdMob SDK module (minSdk 24, Hilt + Firebase Remote Config).

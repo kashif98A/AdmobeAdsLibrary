@@ -9,7 +9,8 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        minSdk = 21
+        // play-services-ads 24.x requires minSdk 23.
+        minSdk = 23
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
@@ -49,7 +50,9 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
-    implementation (libs.play.services.ads)
+    // `api`: GMA types (AdError, AdView, MobileAds, ...) are part of this library's public API
+    // (e.g. AdsCallBack.onFailedToLoad), so apps must see them without adding GMA themselves.
+    api(libs.play.services.ads)
     implementation (libs.shimmer)
     implementation (libs.androidx.multidex)
     implementation ("com.github.ybq:Android-SpinKit:1.4.0")
