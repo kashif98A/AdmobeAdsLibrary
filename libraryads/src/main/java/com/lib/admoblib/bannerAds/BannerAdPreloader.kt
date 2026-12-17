@@ -10,7 +10,7 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.LoadAdError
-import com.lib.admoblib.isNetworkConnected
+import com.lib.admoblib.canLoadAds
 
 /**
  * Keeps adaptive banner [AdView]s loaded **before** a screen needs them, so the banner
@@ -43,7 +43,7 @@ object BannerAdPreloader {
         status: Boolean = true
     ) {
         if (!status) return
-        if (!activity.isNetworkConnected()) return
+        if (!activity.canLoadAds()) return
         if (ready.contains(adUnitId) || loading.contains(adUnitId)) {
             Log.d(TAG, "preload skipped, already ready/loading: $adUnitId")
             return

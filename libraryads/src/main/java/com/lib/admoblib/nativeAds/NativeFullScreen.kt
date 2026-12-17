@@ -14,7 +14,7 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.LoadAdError
 import com.lib.admoblib.AdsCallBack
 import com.lib.admoblib.databinding.FullNativeLayoutBinding
-import com.lib.admoblib.isNetworkConnected
+import com.lib.admoblib.canLoadAds
 
 /**
  * A full–screen native ad view. Drop it into any layout with
@@ -51,7 +51,7 @@ class NativeFullScreen @JvmOverloads constructor(
     fun loadNativeFullScreen(
         activity: Context, admobNativeIds: String, status: Boolean
     ) {
-        if (context.isNetworkConnected()) {
+        if (context.canLoadAds()) {
             when {
                 status -> {
                     val adLoader =
@@ -121,7 +121,7 @@ class NativeFullScreen @JvmOverloads constructor(
     fun showNativeAd(
         activity: Context, admobNativeIds: String, status: Boolean
     ) {
-        if (!status || !context.isNetworkConnected()) {
+        if (!status || !context.canLoadAds()) {
             Laynative.visibility = View.GONE
             return
         }

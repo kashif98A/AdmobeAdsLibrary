@@ -32,6 +32,13 @@ fun Context.isNetworkConnected(): Boolean {
     return false
 }
 
+/**
+ * True if an ad request may be made now: there is a network connection and the user's
+ * consent status allows ads (see [com.lib.admoblib.utiliz.AdsGate.canRequestAds]).
+ */
+fun Context.canLoadAds(): Boolean =
+    isNetworkConnected() && com.lib.admoblib.utiliz.AdsGate.canRequestAds(this)
+
 fun showBottomSheetDialog(context: Activity, bottomSheetDialog: BottomSheetDialog) {
     val exitBtn = bottomSheetDialog.findViewById<CardView>(R.id.exitCard)
     exitBtn?.setOnClickListener {

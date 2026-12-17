@@ -14,7 +14,7 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.LoadAdError
 import com.lib.admoblib.AdsCallBack
 import com.lib.admoblib.databinding.SmellNativeLayoutBinding
-import com.lib.admoblib.isNetworkConnected
+import com.lib.admoblib.canLoadAds
 
 
 class NativeMediumPreload @JvmOverloads constructor(
@@ -40,7 +40,7 @@ context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     }
 
     fun preloadAd(activity: Activity, admobNativeIds: String, status: Boolean) {
-        if (context.isNetworkConnected()) {
+        if (context.canLoadAds()) {
             when(status){
                 true->{
                     val adLoader = AdLoader.Builder(activity, admobNativeIds)

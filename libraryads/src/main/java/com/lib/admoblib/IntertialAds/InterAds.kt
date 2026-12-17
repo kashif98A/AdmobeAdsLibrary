@@ -19,15 +19,15 @@ object InterAds {
         status: Boolean,
         callback: AdsCallBack? = null
     ) {
-        // Report interstitial lifecycle events (onAdLoading/onAdLoaded/onFailedToLoad/
-        // onAdImpression/onAdClicked/onAdOpened/onAdClosed) through this callback.
-        LoadAdsActivity.adsCallBack = callback
         if (context.isNetworkConnected()) {
             when {
                 status -> {
                     ConstantAds.currentTime = System.currentTimeMillis()
                     if (ConstantAds.currentTime - ConstantAds.lastClickTime > 8000) {
                         ConstantAds.lastClickTime = ConstantAds.currentTime
+                        // Report interstitial lifecycle events through this callback. Only set
+                        // when the loading screen actually starts; it is cleared when it closes.
+                        LoadAdsActivity.adsCallBack = callback
                         val mIntent = Intent(context, LoadAdsActivity::class.java).apply {
                             putExtra(ConstantAds.nextClassName, nextClassName)
                             putExtra(ConstantAds.interstitialid, intertialAdsIds)

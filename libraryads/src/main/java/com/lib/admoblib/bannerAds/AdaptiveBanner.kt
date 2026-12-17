@@ -13,7 +13,7 @@ import com.facebook.shimmer.ShimmerFrameLayout
 import com.google.android.gms.ads.*
 import com.lib.admoblib.AdsCallBack
 import com.lib.admoblib.databinding.AdmobBannerLayoutBinding
-import com.lib.admoblib.isNetworkConnected
+import com.lib.admoblib.canLoadAds
 import com.lib.admoblib.utiliz.Tools
 
 
@@ -40,7 +40,7 @@ class AdaptiveBanner @JvmOverloads constructor(
         laybanner=binding.laybanner
     }
     fun loadAdaptiveBanner(activity: Activity, bannerId: String, status: Boolean) {
-        if (context.isNetworkConnected()) {
+        if (context.canLoadAds()) {
             when {
                 status -> {
                     Tools.hideNavigationBar(activity)
@@ -120,7 +120,7 @@ class AdaptiveBanner @JvmOverloads constructor(
      * preloaded for the next screen so it stays "on-demand fast".
      */
     fun showBanner(activity: Activity, bannerId: String, status: Boolean) {
-        if (!status || !context.isNetworkConnected()) {
+        if (!status || !context.canLoadAds()) {
             laybanner?.visibility = View.GONE
             Tools.showNavigationBar(activity)
             return

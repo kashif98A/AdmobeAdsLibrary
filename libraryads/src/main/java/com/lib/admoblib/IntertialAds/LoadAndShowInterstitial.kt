@@ -11,15 +11,30 @@ import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.lib.admoblib.AdsCallBack
 import com.lib.admoblib.isNetworkConnected
+import com.lib.admoblib.utiliz.AdsConstant
+import com.lib.admoblib.utiliz.AdsGate
 
 
 class LoadAndShowInterstitial {
     companion object {
         private var mInterstitialAd: InterstitialAd? = null
+        private var loadedAtMs = 0L
+        private var isLoading = false
         private const val TAG = "InterstitialAds"
 
-        /** True when an interstitial is loaded and ready to show. */
-        fun isInterstitialReady(): Boolean = mInterstitialAd != null
+        /** Interstitials expire after one hour; showing an older one earns nothing. */
+        private const val AD_EXPIRY_MS = 60 * 60 * 1000L
+
+        /** True when an interstitial is loaded, not expired, and ready to show. */
+        fun isInterstitialReady(): Boolean {
+            if (mInterstitialAd != null && System.currentTimeMillis() - loadedAtMs >= AD_EXPIRY_MS) {
+                mInterstitialAd = null
+                ConstantAds.isInterstitialAvailble = false
+            }
+            return mInterstitialAd != null
+        }
+
+        private fun Activity.isGone() = isFinishing || isDestroyed
 
         /**
          * Load an interstitial ad. Fires the [callback] lifecycle events:
@@ -29,15 +44,22 @@ class LoadAndShowInterstitial {
         @JvmStatic
         @JvmOverloads
         fun loadInterstitialAd(context: Context, id: String, callback: AdsCallBack? = null) {
-            if (!context.isNetworkConnected()) {
+            if (isInterstitialReady()) {
+                callback?.onAdLoaded()
+                return
+            }
+            if (isLoading) return
+            if (!context.isNetworkConnected() || !AdsGate.canRequestAds(context)) {
                 callback?.onFailedToLoad(null)
                 return
             }
+            isLoading = true
             callback?.onAdLoading()
             val adRequest = AdRequest.Builder().build()
             InterstitialAd.load(context, id, adRequest, object : InterstitialAdLoadCallback() {
                 override fun onAdFailedToLoad(adError: LoadAdError) {
                     Log.d(TAG, "onFailedToLoad: ${adError.message}")
+                    isLoading = false
                     mInterstitialAd = null
                     ConstantAds.isInterstitialAvailble = false
                     callback?.onFailedToLoad(adError)
@@ -45,8 +67,10 @@ class LoadAndShowInterstitial {
 
                 override fun onAdLoaded(interstitialAd: InterstitialAd) {
                     Log.d(TAG, "onAdLoaded")
+                    isLoading = false
                     ConstantAds.isInterstitialAvailble = true
                     mInterstitialAd = interstitialAd
+                    loadedAtMs = System.currentTimeMillis()
                     callback?.onAdLoaded()
                 }
             })
@@ -67,12 +91,14 @@ class LoadAndShowInterstitial {
             callback: AdsCallBack? = null,
             onDismissed: () -> Unit
         ) {
-            val ad = mInterstitialAd
-            if (ad != null) {
+            val ad = if (isInterstitialReady()) mInterstitialAd else null
+            if (ad != null && !activity.isGone() && !AdsGate.isFullScreenAdShowing) {
+                // Consume the ad up front so a second tap can't show it twice.
+                mInterstitialAd = null
+                ConstantAds.isInterstitialAvailble = false
                 ad.fullScreenContentCallback = object : FullScreenContentCallback() {
                     override fun onAdShowedFullScreenContent() {
                         Log.d(TAG, "onAdShowedFullScreenContent")
-                        mInterstitialAd = null
                         callback?.onAdOpened()
                     }
 
@@ -88,22 +114,22 @@ class LoadAndShowInterstitial {
 
                     override fun onAdDismissedFullScreenContent() {
                         Log.d(TAG, "onAdDismissedFullScreenContent")
-                        ConstantAds.isInterstitialAvailble = false
+                        AdsConstant.isInterstitialAdShowing = false
                         callback?.onAdClosed()
                         onDismissed()
                     }
 
                     override fun onAdFailedToShowFullScreenContent(adError: AdError) {
                         Log.d(TAG, "onAdFailedToShow: ${adError.message}")
-                        mInterstitialAd = null
-                        ConstantAds.isInterstitialAvailble = false
+                        AdsConstant.isInterstitialAdShowing = false
                         callback?.onFailedToLoad(adError)
                         onDismissed()
                     }
                 }
+                AdsConstant.isInterstitialAdShowing = true
                 ad.show(activity)
             } else {
-                // No ad available -> just continue.
+                // No ad available (or the screen is gone / another ad is up) -> just continue.
                 onDismissed()
             }
         }
@@ -121,7 +147,11 @@ class LoadAndShowInterstitial {
             callback: AdsCallBack? = null,
             onDismissed: () -> Unit
         ) {
-            if (!activity.isNetworkConnected()) {
+            if (isInterstitialReady()) {
+                showInterstitial(activity, callback, onDismissed)
+                return
+            }
+            if (!activity.isNetworkConnected() || !AdsGate.canRequestAds(activity)) {
                 callback?.onFailedToLoad(null)
                 onDismissed()
                 return
@@ -131,18 +161,24 @@ class LoadAndShowInterstitial {
             InterstitialAd.load(activity, id, adRequest, object : InterstitialAdLoadCallback() {
                 override fun onAdLoaded(interstitialAd: InterstitialAd) {
                     Log.d(TAG, "onAdLoaded")
-                    ConstantAds.isInterstitialAvailble = true
-                    mInterstitialAd = interstitialAd
                     callback?.onAdLoaded()
+                    if (activity.isGone()) {
+                        // The user already left: keep the ad for the next show instead of
+                        // popping it up over another screen.
+                        mInterstitialAd = interstitialAd
+                        loadedAtMs = System.currentTimeMillis()
+                        ConstantAds.isInterstitialAvailble = true
+                        return
+                    }
+                    mInterstitialAd = interstitialAd
+                    loadedAtMs = System.currentTimeMillis()
                     showInterstitial(activity, callback, onDismissed)
                 }
 
                 override fun onAdFailedToLoad(adError: LoadAdError) {
                     Log.d(TAG, "onFailedToLoad: ${adError.message}")
-                    mInterstitialAd = null
-                    ConstantAds.isInterstitialAvailble = false
                     callback?.onFailedToLoad(adError)
-                    onDismissed()
+                    if (!activity.isGone()) onDismissed()
                 }
             })
         }

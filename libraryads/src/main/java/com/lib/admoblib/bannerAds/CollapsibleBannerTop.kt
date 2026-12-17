@@ -19,7 +19,7 @@ import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.LoadAdError
 import com.lib.admoblib.AdsCallBack
 import com.lib.admoblib.databinding.AdmobBannerLayoutBinding
-import com.lib.admoblib.isNetworkConnected
+import com.lib.admoblib.canLoadAds
 import com.lib.admoblib.utiliz.Tools
 
 class CollapsibleBannerTop @JvmOverloads constructor(
@@ -54,7 +54,7 @@ class CollapsibleBannerTop @JvmOverloads constructor(
         bannerId: String,
         status: Boolean
     ) {
-        if (context.isNetworkConnected()) {
+        if (context.canLoadAds()) {
             if (status) {
                 Tools.hideNavigationBar(context)
                 adView = AdView(context)

@@ -203,6 +203,8 @@ class TemplateView : FrameLayout {
         if (icon != null) {
             iconView?.setVisibility(View.VISIBLE)
             iconView?.setImageDrawable(icon.drawable)
+            // A displayed asset must be registered so it's clickable and counted (AdMob policy).
+            nativeAdView?.iconView = iconView
         } else {
             iconView?.setVisibility(View.GONE)
         }

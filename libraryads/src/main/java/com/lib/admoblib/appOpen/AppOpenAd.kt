@@ -12,6 +12,9 @@ import android.util.Log
 import android.view.Window
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
@@ -19,12 +22,18 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.lib.admoblib.R
 import com.lib.admoblib.utiliz.AdsConstant
+import com.lib.admoblib.utiliz.AdsGate
 import com.lib.admoblib.utiliz.AdsConstant.className
 import com.lib.admoblib.utiliz.GoogleMobileAdsConsentManager
 import java.util.Date
 
-/** Application class that initializes, loads and show ads when activities change states. */
-class AppOpenAd(val context: Context) : Application.ActivityLifecycleCallbacks {
+/**
+ * Shows an app-open ad when the app returns to the foreground (not on screen changes inside
+ * the app, and not on the cold start). Register it with
+ * `application.registerActivityLifecycleCallbacks(appOpenAd)` so it knows the current activity.
+ */
+class AppOpenAd(val context: Context) : Application.ActivityLifecycleCallbacks,
+    DefaultLifecycleObserver {
     private var showCounter = 0
     private var AD_UNIT_ID = ""
     private val LOG_TAG = "AppOpenAd"
@@ -43,6 +52,23 @@ class AppOpenAd(val context: Context) : Application.ActivityLifecycleCallbacks {
 
     /** Custom welcome dialog layout resource (optional) */
     var welcomeDialogLayout: Int = R.layout.dialog_welcome_loading
+
+    init {
+        // Foreground/background of the whole app, not of individual activities.
+        ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+    }
+
+    /** App came to the foreground. */
+    override fun onStart(owner: LifecycleOwner) {
+        // Skip the cold start - only show when the user comes BACK to the app.
+        if (isFirstLaunch) {
+            isFirstLaunch = false
+            Log.d(LOG_TAG, "First launch, skipping welcome dialog")
+            return
+        }
+        val activity = currentActivity ?: return
+        appOpenAdManager?.showWelcomeAndLoadAd(activity)
+    }
 
     @RequiresApi(Build.VERSION_CODES.M)
     fun appOpenInit(remoteValue: Boolean, adID: String) {
@@ -75,15 +101,6 @@ class AppOpenAd(val context: Context) : Application.ActivityLifecycleCallbacks {
         if (!AdsConstant.isMainOpenShowingAd) {
             currentActivity = activity
         }
-
-        // Skip first launch - only show when user comes BACK to app
-        if (isFirstLaunch) {
-            isFirstLaunch = false
-            Log.d(LOG_TAG, "First launch, skipping welcome dialog")
-            return
-        }
-
-        appOpenAdManager?.showWelcomeAndLoadAd(activity)
     }
 
     override fun onActivityPaused(activity: Activity) {}
@@ -194,9 +211,8 @@ class AppOpenAd(val context: Context) : Application.ActivityLifecycleCallbacks {
             // All the existing skip conditions
             if (AdsConstant.splashAppOpenAd != null ||
                 AdsConstant.isSplashOpenAppLoadingAd ||
-                AdsConstant.isSplashOpenShowingAd ||
-                AdsConstant.isInterstitialAdShowing ||
-                AdsConstant.isShowPermissionDialog
+                AdsConstant.isShowPermissionDialog ||
+                !AdsGate.canShowFullScreenAd(activity)
             ) {
                 return
             }
@@ -246,6 +262,7 @@ class AppOpenAd(val context: Context) : Application.ActivityLifecycleCallbacks {
         }
 
         private fun showAdDirectly(activity: Activity) {
+            if (!AdsGate.canShowFullScreenAd(activity)) return
             if (!isAdAvailable()) {
                 Log.d(LOG_TAG, "Ad not available to show")
                 if (googleMobileAdsConsentManager.canRequestAds) {

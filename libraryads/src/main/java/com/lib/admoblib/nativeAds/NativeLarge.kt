@@ -14,7 +14,7 @@ import com.google.android.gms.ads.LoadAdError
 import com.lib.admoblib.AdsCallBack
 import com.lib.admoblib.databinding.NativeLayoutBinding
 
-import com.lib.admoblib.isNetworkConnected
+import com.lib.admoblib.canLoadAds
 
 
 class NativeLarge @JvmOverloads constructor(
@@ -40,7 +40,7 @@ class NativeLarge @JvmOverloads constructor(
     fun loadNativeLarge(
         activity: Context, admobNativeIds: String, status: Boolean
     ) {
-        if (context.isNetworkConnected()) {
+        if (context.canLoadAds()) {
             when {
                 status -> {
                     val adLoader =
@@ -108,7 +108,7 @@ class NativeLarge @JvmOverloads constructor(
     fun showNativeAd(
         activity: Context, admobNativeIds: String, status: Boolean
     ) {
-        if (!status || !context.isNetworkConnected()) {
+        if (!status || !context.canLoadAds()) {
             Laynative.visibility = View.GONE
             return
         }

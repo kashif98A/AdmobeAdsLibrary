@@ -16,7 +16,7 @@ import com.google.android.gms.ads.nativead.NativeAdOptions
 import com.google.android.gms.ads.nativead.NativeAdView
 import com.lib.admoblib.AdsCallBack
 import com.lib.admoblib.databinding.CollapsibleNativeLayoutBinding
-import com.lib.admoblib.isNetworkConnected
+import com.lib.admoblib.canLoadAds
 
 /**
  * A custom, collapsible native ad card:
@@ -67,7 +67,7 @@ class NativeCollapsible @JvmOverloads constructor(
     fun loadNativeCollapsible(
         activity: Context, admobNativeIds: String, status: Boolean
     ) {
-        if (context.isNetworkConnected()) {
+        if (context.canLoadAds()) {
             when {
                 status -> {
                     // Show the shimmer while the ad loads; reveal the ad only on success.
@@ -142,11 +142,12 @@ class NativeCollapsible @JvmOverloads constructor(
     fun showNativeAd(
         activity: Context, admobNativeIds: String, status: Boolean
     ) {
-        if (!status || !context.isNetworkConnected()) {
+        if (!status || !context.canLoadAds()) {
             Laynative.visibility = View.GONE
             return
         }
-        val preloaded = NativeAdPreloader.poll(admobNativeIds)
+        // Same AdChoices corner as a fresh load, so it never sits under the chevron.
+        val preloaded = NativeAdPreloader.poll(admobNativeIds, NativeAdOptions.ADCHOICES_TOP_LEFT)
         if (preloaded != null) {
             bindNativeAd(preloaded)
             NativeShimmer.visibility = View.GONE
@@ -158,7 +159,7 @@ class NativeCollapsible @JvmOverloads constructor(
         } else {
             loadNativeCollapsible(activity, admobNativeIds, status)
         }
-        NativeAdPreloader.preload(activity, admobNativeIds, true)
+        NativeAdPreloader.preload(activity, admobNativeIds, true, NativeAdOptions.ADCHOICES_TOP_LEFT)
     }
 
     private fun bindNativeAd(ad: NativeAd) {

@@ -4,4 +4,21 @@
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <application>
+        <!-- Interstitial "loading ad..." screens. Kept alive across rotation so the ad isn't
+             reloaded or lost mid-show. -->
+        <activity
+            android:name="com.lib.admoblib.IntertialAds.LoadAdsActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false" />
+        <activity
+            android:name="com.lib.admoblib.IntertialAds.LoadAdsFragment"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false" />
+        <activity
+            android:name="com.lib.admoblib.IntertialAds.LoadAdsReplaceFragment"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false" />
+    </application>
 </manifest>

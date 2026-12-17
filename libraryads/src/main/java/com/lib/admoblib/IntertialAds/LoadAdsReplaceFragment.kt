@@ -1,114 +1,25 @@
 package com.lib.admoblib.IntertialAds
 
 import android.os.Bundle
-import android.util.Log
-import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.MutableLiveData
-import com.google.android.gms.ads.AdError
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.FullScreenContentCallback
-import com.google.android.gms.ads.LoadAdError
-import com.google.android.gms.ads.interstitial.InterstitialAd
-import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
-import com.lib.admoblib.R
 
-class LoadAdsReplaceFragment : AppCompatActivity() {
-    var mInterstitialAd: InterstitialAd? = null
-    var nextClassNameInString: String? = null
-    var interstitialId: String? = null
-    var strValue: String? = null
-    var intValue = 0
-    var actionId :String?=null
-    var mBundle: Bundle? = null
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContentView(R.layout.dialog_prepair_loading_ads)
+/**
+ * Loading screen used by [InterAdsReplaceFragment]: shows an interstitial, then posts the
+ * fragment tag/name to [mutableLiveData] for the host to replace.
+ */
+class LoadAdsReplaceFragment : InterstitialLoaderActivity() {
 
-        actionId = intent.getStringExtra("actionid")
-        mBundle = intent.getBundleExtra("mBundle")
-        interstitialId = ConstantAds.interstitialid
+    override val adUnitId: String?
+        get() = ConstantAds.interstitialid
 
-        val adRequest = AdRequest.Builder().build()
-        InterstitialAd.load(
-            this,
-            interstitialId!!,
-            adRequest,
-            object : InterstitialAdLoadCallback() {
-                override fun onAdLoaded(interstitialAd: InterstitialAd) {
-
-                    mInterstitialAd = interstitialAd
-                    Log.i(TAG, "onAdLoaded")
-                    showInterstitialAd()
-                }
-
-                override fun onAdFailedToLoad(loadAdError: LoadAdError) {
-                    // Handle the error
-                    Log.d(TAG, loadAdError.toString())
-                    mInterstitialAd = null
-                    nextActivity(actionId!!, intValue, mBundle)
-                    finish()
-                }
-            })
-    }
-
-    fun showInterstitialAd() {
-        if (mInterstitialAd != null) {
-            mInterstitialAd!!.fullScreenContentCallback = object : FullScreenContentCallback() {
-                override fun onAdClicked() {
-                    // Called when a click is recorded for an ad.
-                    Log.d(TAG, "Ad was clicked.")
-                }
-
-                override fun onAdDismissedFullScreenContent() {
-                    Log.d(TAG, "Ad dismissed fullscreen content.")
-                    mInterstitialAd = null
-                    nextActivity(actionId!!, intValue, mBundle)
-                    finish()
-                }
-
-                override fun onAdFailedToShowFullScreenContent(adError: AdError) {
-                    // Called when ad fails to show.
-                    Log.e(TAG, "Ad failed to show fullscreen content.")
-                    mInterstitialAd = null
-                    nextActivity(actionId!!, intValue, mBundle)
-                    //                    MainActivity.Companion.replaceFrag(actionId,mBundle);
-                    finish()
-                }
-
-                override fun onAdImpression() {
-                    // Called when an impression is recorded for an ad.
-                    Log.d(TAG, "Ad recorded an impression.")
-                }
-
-                override fun onAdShowedFullScreenContent() {
-                    // Called when ad is shown. Navigation happens on dismissal, not here,
-                    // otherwise the host activity would be finished while the ad is visible.
-                    Log.d(TAG, "Ad showed fullscreen content.")
-                }
-            }
-            mInterstitialAd!!.show(this)
-        } else {
-            Log.d("TAG", "The interstitial ad wasn't ready yet.")
-        }
-    }
-
-    private fun nextActivity(nextClassNameInString: String, intValue: Int, strValue: Bundle?) {
-        val myData = MyData2(nextClassNameInString, intValue, strValue ?: Bundle())
-        mutableLiveData.postValue(myData)
-    }
-
-    override fun onPause() {
-        super.onPause()
-        finish()
-    }
-
-    override fun onBackPressed() {
-        super.onBackPressed()
-        finish()
+    override fun goNext() {
+        val actionId = intent.getStringExtra("actionid") ?: return
+        val bundle = intent.getBundleExtra("mBundle") ?: Bundle()
+        mutableLiveData.postValue(MyData2(actionId, 0, bundle))
     }
 
     companion object {
-        val TAG = LoadAdsReplaceFragment::class.java.name
+        val TAG: String = LoadAdsReplaceFragment::class.java.name
         var mutableLiveData: MutableLiveData<MyData2> = MutableLiveData()
     }
 }

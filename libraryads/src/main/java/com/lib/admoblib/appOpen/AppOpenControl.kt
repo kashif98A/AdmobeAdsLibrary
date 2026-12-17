@@ -20,12 +20,15 @@ import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.appopen.AppOpenAd
 import com.lib.admoblib.R
+import com.lib.admoblib.utiliz.AdsConstant
+import com.lib.admoblib.utiliz.AdsGate
 
 class AppOpenControl(private val application: Application, private val adId: String) :
     LifecycleObserver, Application.ActivityLifecycleCallbacks {
 
     private val TAG = "AppOpenControl"
     var appOpenAd: AppOpenAd? = null
+    private var loadTimeMs = 0L
     private val adRequest: AdRequest by lazy { AdRequest.Builder().build() }
 
     private var currentActivity: Activity? = null
@@ -54,8 +57,20 @@ class AppOpenControl(private val application: Application, private val adId: Str
         loadAd()
     }
 
+    /** App-open ads expire 4 hours after loading; drop older ones. */
+    private fun hasFreshAd(): Boolean {
+        if (appOpenAd != null && System.currentTimeMillis() - loadTimeMs >= AD_EXPIRY_MS) {
+            appOpenAd = null
+        }
+        return appOpenAd != null
+    }
+
     private fun loadAd() {
-        if (appOpenAd != null) {
+        if (!AdsGate.canRequestAds(application)) {
+            Log.d(TAG, "No consent to request ads")
+            return
+        }
+        if (hasFreshAd()) {
             Log.d(TAG, "Ad is already loaded")
             return
         }
@@ -70,6 +85,7 @@ class AppOpenControl(private val application: Application, private val adId: Str
                 Log.d(TAG, "Ad Loaded")
                 isAdLoadingInProgress = false
                 appOpenAd = ad
+                loadTimeMs = System.currentTimeMillis()
                 // Ad loaded while welcome dialog is showing -> show ad immediately
                 if (isShowingWelcomeDialog) {
                     handler.post { showAdFromDialog() }
@@ -98,13 +114,15 @@ class AppOpenControl(private val application: Application, private val adId: Str
             Log.d(TAG, "shouldShowAd is false, skipping")
             return
         }
-        if (activity.isFinishing || activity.isDestroyed) return
+        // Never over (or right after) an interstitial / another full-screen ad.
+        if (!AdsGate.canShowFullScreenAd(activity)) return
         if (isShowingWelcomeDialog) return
+        if (!hasFreshAd() && !AdsGate.canRequestAds(application)) return
 
         // Always show welcome dialog first
         showWelcomeDialog(activity)
 
-        if (appOpenAd != null) {
+        if (hasFreshAd()) {
             // Ad already loaded -> show dialog briefly then show ad
             handler.postDelayed({
                 if (isShowingWelcomeDialog) {
@@ -154,15 +172,18 @@ class AppOpenControl(private val application: Application, private val adId: Str
     }
 
     private fun showAdDirectly() {
-        if (appOpenAd != null && currentActivity != null) {
+        val activity = currentActivity
+        if (hasFreshAd() && AdsGate.canShowFullScreenAd(activity)) {
             appOpenAd?.fullScreenContentCallback = object : FullScreenContentCallback() {
                 override fun onAdDismissedFullScreenContent() {
                     Log.d(TAG, "onAdDismissedFullScreenContent")
+                    AdsConstant.isMainOpenShowingAd = false
                     appOpenAd = null
                     loadAd()
                 }
 
                 override fun onAdFailedToShowFullScreenContent(adError: AdError) {
+                    AdsConstant.isMainOpenShowingAd = false
                     appOpenAd = null
                     loadAd()
                     Log.d(TAG, "onAdFailedToShowFullScreenContent: " + adError.message)
@@ -172,7 +193,8 @@ class AppOpenControl(private val application: Application, private val adId: Str
                     Log.d(TAG, "onAdShowedFullScreenContent")
                 }
             }
-            currentActivity?.let { appOpenAd?.show(it) }
+            AdsConstant.isMainOpenShowingAd = true
+            activity?.let { appOpenAd?.show(it) }
         } else {
             Log.d(TAG, "Can not show ad")
             loadAd()
@@ -223,6 +245,8 @@ class AppOpenControl(private val application: Application, private val adId: Str
     }
 
     companion object {
+        private const val AD_EXPIRY_MS = 4 * 60 * 60 * 1000L
+
         var shouldShowAd: Boolean = true
 
         /**

@@ -24,6 +24,7 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.nativead.NativeAdOptions
 import com.lib.admoblib.R
+import com.lib.admoblib.canLoadAds
 import java.util.Locale
 
 
@@ -71,6 +72,13 @@ class AdmobNativeAdAdapter(private val param: Param) : RecyclerViewAdapterWrappe
         }
     }
 
+    override fun isWrappedHolder(holder: RecyclerView.ViewHolder): Boolean = holder !is AdViewHolder
+
+    override fun getItemId(position: Int): Long {
+        return if (isAdPosition(position)) RecyclerView.NO_ID
+        else super.getItemId(convertAdPosition2OrgPosition(position))
+    }
+
     private fun isAdPosition(position: Int): Boolean {
         return (position + 1) % (param.adItemInterval + 1) == 0
     }
@@ -81,6 +89,11 @@ class AdmobNativeAdAdapter(private val param: Param) : RecyclerViewAdapterWrappe
             adHolder.nativeShimmer.visibility = View.GONE
         }, 3000)
 
+        if (!adHolder.context.canLoadAds()) {
+            adHolder.adContainer.visibility = View.GONE
+            return
+        }
+        adHolder.adContainer.visibility = View.VISIBLE
         if (param.forceReloadAdOnBind || !adHolder.loaded) {
             val adLoader = AdLoader.Builder(adHolder.context, param.admobNativeId)
                 .forNativeAd { nativeAd ->

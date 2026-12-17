@@ -14,7 +14,7 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.LoadAdError
 import com.lib.admoblib.AdsCallBack
 import com.lib.admoblib.databinding.SmellNativeLayoutBinding
-import com.lib.admoblib.isNetworkConnected
+import com.lib.admoblib.canLoadAds
 import com.lib.admoblib.nativeAds.NativeAdManager.nativeAd
 import com.lib.admoblib.utiliz.Tools
 
@@ -42,7 +42,7 @@ class NativeMedium @JvmOverloads constructor(
     fun loadNativeMedium(
         activity: Activity, admobNativeIds: String, status: Boolean
     ) {
-        if (context.isNetworkConnected()) {
+        if (context.canLoadAds()) {
             when {
                 status -> {
                     Tools.hideNavigationBar(activity)
@@ -112,7 +112,7 @@ class NativeMedium @JvmOverloads constructor(
     fun showNativeAd(
         activity: Activity, admobNativeIds: String, status: Boolean
     ) {
-        if (!status || !context.isNetworkConnected()) {
+        if (!status || !context.canLoadAds()) {
             Tools.showNavigationBar(activity)
             Laynative.visibility = View.GONE
             return
