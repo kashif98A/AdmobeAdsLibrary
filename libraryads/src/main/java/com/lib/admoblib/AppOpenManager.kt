@@ -4,9 +4,8 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import android.util.Log
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleObserver
-import androidx.lifecycle.OnLifecycleEvent
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
@@ -17,7 +16,7 @@ import com.lib.admoblib.utiliz.AdsConstant
 import com.lib.admoblib.utiliz.AdsGate
 
 class AppOpenManager(private val application: Application, private val adId: String) :
-    LifecycleObserver,
+    DefaultLifecycleObserver,
     Application.ActivityLifecycleCallbacks {
     private val TAG = "AppOpenManager"
     var appOpenAd: AppOpenAd? = null
@@ -105,8 +104,8 @@ class AppOpenManager(private val application: Application, private val adId: Str
         }
     }
 
-    @OnLifecycleEvent(Lifecycle.Event.ON_START)
-    fun onStart() {
+    /** App came to the foreground. */
+    override fun onStart(owner: LifecycleOwner) {
         // Skip the cold start (splash) - only show when the user comes BACK to the app.
         if (isFirstStart) {
             isFirstStart = false

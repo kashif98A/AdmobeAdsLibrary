@@ -14,7 +14,6 @@ import com.google.android.gms.ads.*
 import com.lib.admoblib.AdsCallBack
 import com.lib.admoblib.databinding.AdmobBannerLayoutBinding
 import com.lib.admoblib.canLoadAds
-import com.lib.admoblib.utiliz.Tools
 
 
 class AdaptiveBanner @JvmOverloads constructor(
@@ -43,7 +42,6 @@ class AdaptiveBanner @JvmOverloads constructor(
         if (context.canLoadAds()) {
             when {
                 status -> {
-                    Tools.hideNavigationBar(activity)
                     // Show the shimmer again: a previous failure may have hidden the banner.
                     laybanner?.visibility = View.VISIBLE
                     footer?.visibility = View.VISIBLE
@@ -96,7 +94,6 @@ class AdaptiveBanner @JvmOverloads constructor(
                 adView?.loadAd(adRequest)
             }     else -> {
                 laybanner?.visibility = View.GONE
-                Tools.showNavigationBar(activity)
             }
         }
         }else {
@@ -127,12 +124,10 @@ class AdaptiveBanner @JvmOverloads constructor(
     fun showBanner(activity: Activity, bannerId: String, status: Boolean) {
         if (!status || !context.canLoadAds()) {
             laybanner?.visibility = View.GONE
-            Tools.showNavigationBar(activity)
             return
         }
         val preloaded = BannerAdPreloader.poll(bannerId)
         if (preloaded != null) {
-            Tools.hideNavigationBar(activity)
             adView?.destroy() // release the previous banner before replacing it
             adView = preloaded
             adContainerView?.removeAllViews()

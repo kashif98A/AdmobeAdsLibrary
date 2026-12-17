@@ -7,7 +7,6 @@ import android.view.LayoutInflater
 import android.view.View
 import com.facebook.shimmer.ShimmerFrameLayout
 import com.lib.admoblib.databinding.SmellNativeLayoutBinding
-import com.lib.admoblib.utiliz.Tools
 
 class NativeMedium @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
@@ -19,7 +18,6 @@ class NativeMedium @JvmOverloads constructor(
     override val container: View get() = binding.Laynative
 
     fun loadNativeMedium(activity: Activity, admobNativeIds: String, status: Boolean) {
-        if (status) Tools.hideNavigationBar(activity) else Tools.showNavigationBar(activity)
         loadAd(activity, admobNativeIds, status)
     }
 
@@ -28,7 +26,6 @@ class NativeMedium @JvmOverloads constructor(
      * a normal load; either way a fresh ad is preloaded for the next screen.
      */
     fun showNativeAd(activity: Activity, admobNativeIds: String, status: Boolean) {
-        if (status) Tools.hideNavigationBar(activity) else Tools.showNavigationBar(activity)
         showAd(activity, admobNativeIds, status)
     }
 

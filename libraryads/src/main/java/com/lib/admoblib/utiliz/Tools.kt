@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.View
+import androidx.core.view.WindowInsetsControllerCompat
 import android.view.ViewGroup
 import android.view.animation.Animation
 import android.view.animation.Transformation
@@ -93,18 +94,25 @@ object Tools {
         }
     }
 
+    /**
+     * Hide the system bars (immersive; a swipe reveals them temporarily). The ad views no
+     * longer call this themselves: hiding the navigation bar next to a bottom banner makes
+     * the system back/home gesture land on the ad (accidental clicks). Call it from your
+     * app only if you really want immersive mode.
+     */
     fun hideNavigationBar(context: Activity) {
-        val decorView = context.window.decorView
-        val uiOptions =
-            View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-        decorView.systemUiVisibility = uiOptions
+        val window = context.window
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
         isNavigationBarHidden = true
     }
 
     fun showNavigationBar(context: Activity) {
-        val decorView = context.window.decorView
-        // Clear the SYSTEM_UI_FLAG_HIDE_NAVIGATION flag to show the navigation bar
-        decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+        val window = context.window
+        WindowInsetsControllerCompat(window, window.decorView)
+            .show(WindowInsetsCompat.Type.systemBars())
         isNavigationBarHidden = false
     }
 

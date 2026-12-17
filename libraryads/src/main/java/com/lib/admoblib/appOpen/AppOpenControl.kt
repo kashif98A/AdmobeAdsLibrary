@@ -10,9 +10,8 @@ import android.util.Log
 import android.view.Window
 import android.view.WindowManager
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleObserver
-import androidx.lifecycle.OnLifecycleEvent
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
@@ -24,7 +23,7 @@ import com.lib.admoblib.utiliz.AdsConstant
 import com.lib.admoblib.utiliz.AdsGate
 
 class AppOpenControl(private val application: Application, private val adId: String) :
-    LifecycleObserver, Application.ActivityLifecycleCallbacks {
+    DefaultLifecycleObserver, Application.ActivityLifecycleCallbacks {
 
     private val TAG = "AppOpenControl"
     var appOpenAd: AppOpenAd? = null
@@ -214,8 +213,8 @@ class AppOpenControl(private val application: Application, private val adId: Str
         handler.removeCallbacksAndMessages(null)
     }
 
-    @OnLifecycleEvent(Lifecycle.Event.ON_START)
-    fun onStart() {
+    /** App came to the foreground. */
+    override fun onStart(owner: LifecycleOwner) {
         // Skip first launch - only show when user comes BACK to app
         if (isFirstLaunch) {
             isFirstLaunch = false

@@ -20,7 +20,6 @@ import com.google.android.gms.ads.LoadAdError
 import com.lib.admoblib.AdsCallBack
 import com.lib.admoblib.databinding.AdmobBannerLayoutBinding
 import com.lib.admoblib.canLoadAds
-import com.lib.admoblib.utiliz.Tools
 
 class CollapsibleBanner @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
@@ -56,7 +55,6 @@ class CollapsibleBanner @JvmOverloads constructor(
     ) {
         if (context.canLoadAds()) {
             if (status) {
-                Tools.hideNavigationBar(context)
                 adView?.destroy() // release the previous banner before replacing it
                 adView = AdView(context)
                 // Stay hidden while the ad is loading; the container is only revealed
@@ -124,7 +122,6 @@ class CollapsibleBanner @JvmOverloads constructor(
                 adContainerView?.addView(adView, adContainerParams)
 
             } else {
-                Tools.showNavigationBar(context)
                 laybanner?.visibility = View.GONE
             }
         } else {
@@ -167,12 +164,10 @@ class CollapsibleBanner @JvmOverloads constructor(
     fun showBanner(context: Activity, bannerId: String, status: Boolean) {
         if (!status || !context.canLoadAds()) {
             laybanner?.visibility = View.GONE
-            Tools.showNavigationBar(context)
             return
         }
         val preloaded = BannerAdPreloader.poll(bannerId, collapsible = true)
         if (preloaded != null) {
-            Tools.hideNavigationBar(context)
             adView?.destroy() // release the previous banner before replacing it
             adView = preloaded
             adContainerView?.removeAllViews()

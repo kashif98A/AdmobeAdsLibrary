@@ -100,19 +100,19 @@ class TemplateView : FrameLayout {
             callToActionView!!.setTypeface(ctaTypeface)
         }
         val primaryTypefaceColor = styles!!.primaryTextTypefaceColor
-        if (primaryTypefaceColor > 0 && primaryView != null) {
+        if (primaryTypefaceColor != 0 && primaryView != null) {
             primaryView!!.setTextColor(primaryTypefaceColor)
         }
         val secondaryTypefaceColor = styles!!.secondaryTextTypefaceColor
-        if (secondaryTypefaceColor > 0 && secondaryView != null) {
+        if (secondaryTypefaceColor != 0 && secondaryView != null) {
             secondaryView!!.setTextColor(secondaryTypefaceColor)
         }
         val tertiaryTypefaceColor = styles!!.tertiaryTextTypefaceColor
-        if (tertiaryTypefaceColor > 0 && tertiaryView != null) {
+        if (tertiaryTypefaceColor != 0 && tertiaryView != null) {
             tertiaryView!!.setTextColor(tertiaryTypefaceColor)
         }
         val ctaTypefaceColor = styles!!.callToActionTypefaceColor
-        if (ctaTypefaceColor > 0 && callToActionView != null) {
+        if (ctaTypefaceColor != 0 && callToActionView != null) {
             callToActionView!!.setTextColor(ctaTypefaceColor)
         }
         val ctaTextSize = styles!!.callToActionTextSize
