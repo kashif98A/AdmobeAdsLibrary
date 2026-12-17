@@ -21,4 +21,10 @@
     <color name="progress_bar_bg_light">#ff787878</color>
     <!-- App brand color (launcher icon green) — used for the native Install CTA -->
     <color name="native_cta_color">#3DDC84</color>
+    <!-- Native ad colours: fixed, not overridden in values-night, so ad cards stay white
+         with dark text in dark mode too. -->
+    <color name="ad_card_background">#FFFFFFFF</color>
+    <color name="ad_text_primary">#FF000000</color>
+    <color name="ad_text_secondary">#474646</color>
+    <color name="ad_text_gray">#707070</color>
 </resources>

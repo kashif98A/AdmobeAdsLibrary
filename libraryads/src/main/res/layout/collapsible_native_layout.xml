@@ -107,7 +107,7 @@
                             android:maxLines="2"
                             android:text=""
                             tools:text="This is a sample test ad body text."
-                            android:textColor="@color/gray"
+                            android:textColor="@color/ad_text_gray"
                             android:textSize="12sp" />
                     </LinearLayout>
 

@@ -66,7 +66,7 @@
                             android:maxLines="2"
                             android:text=""
                             tools:text="Ad headline"
-                            android:textColor="@color/black"
+                            android:textColor="@color/ad_text_primary"
                             android:textSize="15sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -86,7 +86,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textSize="8dp"
-                        android:textColor="@color/black"/>
+                        android:textColor="@color/ad_text_primary"/>
 
                     <TextView
                         android:id="@+id/secondary"
@@ -96,7 +96,7 @@
                         android:layout_marginTop="0dp"
                         android:layout_marginEnd="0dp"
                         android:layout_marginBottom="0dp"
-                        android:background="@color/white"
+                        android:background="@color/ad_card_background"
                         android:gravity="top"
                         android:visibility="gone"
                         android:lines="1"
@@ -116,7 +116,7 @@
                 android:maxLines="3"
                 android:layout_marginHorizontal="2dp"
                 android:text=""
-                android:textColor="@color/black"
+                android:textColor="@color/ad_text_primary"
                 android:textSize="12dp"
                 app:layout_constraintEnd_toEndOf="@+id/linearLayout3"
                 app:layout_constraintStart_toStartOf="@+id/linearLayout3"

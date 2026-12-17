@@ -4,7 +4,7 @@
     android:id="@+id/shimmer_container_native"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/white"
+    android:background="@color/ad_card_background"
     app:shimmer_auto_start="true"
     app:shimmer_base_color="#E0E0E0"
     app:shimmer_highlight_color="#F8F8F8">
