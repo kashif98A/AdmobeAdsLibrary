@@ -28,9 +28,10 @@ while also offering a sample project to demonstrate its usage.
 
 ### Prerequisites
 
-- Android Studio Arctic Fox (2020.3.1) or later
-- Gradle 7.0 or later
 - A valid AdMob account
+- JDK 17
+- `minSdk` 23 or higher for `libraryads`, 24 or higher for `ads`
+- `compileSdk` 35 or higher for `ads` (the Next-Gen SDK requires it)
 
 
 ### Installation
@@ -49,22 +50,68 @@ while also offering a sample project to demonstrate its usage.
     }
    }
     ```
-Add **one** of the following to your `build.gradle` file in the `dependencies` section
-(replace `<version>` with the latest [release tag](https://github.com/kashif98A/AdmobeAdsLibrary/tags)):
+Add **one** of the following to your app's `build.gradle.kts` in the `dependencies` section
+(latest release: **3.0.0**, see [tags](https://github.com/kashif98A/AdmobeAdsLibrary/tags)):
 
  ```Kotlin
-   // Classic library (minSdk 23): banners, interstitials, app-open, native views, UMP
-   implementation ("com.github.kashif98A.AdmobeAdsLibrary:libraryads:<version>")
+   // Classic library (minSdk 23): banners, interstitials, app-open, native views, UMP.
+   // Brings in Google Mobile Ads (play-services-ads 24.9.0), so you don't need to add it yourself.
+   implementation("com.github.kashif98A.AdmobeAdsLibrary:libraryads:3.0.0")
 
    // OR the Next-Gen AdMob SDK module (minSdk 24, Hilt + Firebase Remote Config).
-   // It pulls in :adsImp (shared contracts) automatically.
-   implementation ("com.github.kashif98A.AdmobeAdsLibrary:ads:<version>")
+   // It pulls in adsImp (shared contracts) automatically.
+   implementation("com.github.kashif98A.AdmobeAdsLibrary:ads:3.0.0")
    ```
 
-> **Upgrading from 2.0.9 or earlier:** the repository now publishes several modules, so the old
-> coordinate `com.github.kashif98A:AdmobeAdsLibrary:<version>` resolves to *all* modules at once
-> (including the Next-Gen one, which needs minSdk 24). Switch to the per-module coordinate above.
-> Tags up to `2.0.9` keep working with the old coordinate.
+Or with a version catalog (`gradle/libs.versions.toml`):
+
+```toml
+[versions]
+admobeAds = "3.0.0"
+
+[libraries]
+admobe-ads = { module = "com.github.kashif98A.AdmobeAdsLibrary:libraryads", version.ref = "admobeAds" }
+```
+
+```Kotlin
+implementation(libs.admobe.ads)
+```
+
+Remember to add your AdMob app id to `AndroidManifest.xml`:
+
+```xml
+<meta-data
+    android:name="com.google.android.gms.ads.APPLICATION_ID"
+    android:value="ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy" />
+```
+
+#### What's new in 3.0.0
+
+- **One artifact per module.** Use `…AdmobeAdsLibrary:libraryads:3.0.0` (or `:ads:` / `:adsImp:`).
+- **minSdk 23** for `libraryads` (was 21), because play-services-ads 24.x requires it.
+- **play-services-ads 24.9.0**, exposed as an `api` dependency. You can remove your own
+  `play-services-ads` / `play-services-ads-lite` line. An older version you declare is upgraded
+  to 24.9.0 anyway.
+- **Policy fixes.** Full-screen ads (app-open and interstitial) never stack, app-open only shows
+  when the app returns to the foreground, and ads expire: app-open after 4 h, interstitial after
+  1 h, native after about 55 min.
+- **Consent gate.** No ad is requested when UMP says consent is required and was not given (see
+  [Consent](#consent-gdpr--ump)).
+- **Native ads stay white in dark mode** and leak less: old ads are destroyed and late loads are
+  ignored.
+- New **`NativeCollapsibleCenter`** layout (heading on top, media in the middle, button at the
+  bottom).
+
+#### Upgrading from 2.x
+
+1. Replace the old coordinate `com.github.kashif98A:AdmobeAdsLibrary:<version>` with
+   `com.github.kashif98A.AdmobeAdsLibrary:libraryads:3.0.0`. With 3.0.0 the old coordinate pulls
+   in *every* module, including the Next-Gen one that needs minSdk 24. Tags up to `2.0.9` keep
+   working with the old coordinate.
+2. Raise your app's `minSdk` to at least 23.
+3. Remove `play-services-ads-lite` if you use it. Remove any manifest override of
+   `android.adservices.AD_SERVICES_CONFIG` that points at `@xml/gma_ad_services_config`, because
+   that resource no longer exists.
 
 2. **Sync your project** with Gradle files.
 
@@ -86,6 +133,31 @@ that the consent form is displayed to the user as required.
     }
 }
   ```
+
+#### Consent (GDPR / UMP)
+
+Every ad format checks `AdsGate.canRequestAds(context)` before requesting an ad. By default the
+check is lenient: ads are blocked only once UMP knows consent is required and was not given, so
+apps that never run the consent flow keep working.
+
+If your app always runs `requestconsentfome(this)` first, turn on strict mode in
+`Application.onCreate`. Then no ad is requested until UMP has an answer, which is what Google
+requires for EEA/UK users:
+
+```kotlin
+AdsGate.requireConsent = true
+```
+
+For the Next-Gen `ads` module, use `AdsInitializer` instead:
+
+```kotlin
+// Application.onCreate
+adsInitializer.requireConsent = true   // optional, same meaning as above
+adsInitializer.initialize()
+
+// First Activity.onCreate: shows the consent form when required, then initializes the SDK
+adsInitializer.gatherConsent(this) { canRequestAds -> /* continue */ }
+```
 
 #### Managing AdMob Ads
 
@@ -198,6 +270,22 @@ A native card with a large media area and a chevron. Tapping the chevron collaps
 binding.nativeCollapsible.loadNativeCollapsible(this, "ca-app-pub-3940256099942544/2247696110", true)
 ```
 
+##### Collapsible native, centered layout
+
+Heading and icon on top, media in the middle, the button at the bottom. Collapsing hides only the
+media. The chevron stays in the top row and flips direction.
+
+```xml
+<com.lib.admoblib.nativeAds.NativeCollapsibleCenter
+    android:id="@+id/nativeCollapsibleCenter"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content" />
+```
+
+```kotlin
+binding.nativeCollapsibleCenter.loadNativeCollapsibleCenter(this, "ca-app-pub-3940256099942544/2247696110", true)
+```
+
 #### Instant / on-demand ads (preloading)
 
 By default, an ad is requested when the screen opens, so the user waits (shimmer) while it loads.
@@ -232,7 +320,7 @@ binding.adaptiveBanner.showBanner(this, "ca-app-pub-3940256099942544/2014213617"
 ```
 
 `showNativeAd()` is available on `NativeLarge`, `NativeMedium`, `NativeCustom`,
-`NativeFullScreen`, and `NativeCollapsible`; `showBanner()` on `AdaptiveBanner` and
+`NativeFullScreen`, `NativeCollapsible`, and `NativeCollapsibleCenter`; `showBanner()` on `AdaptiveBanner` and
 `CollapsibleBanner`.
 
 #### Ad lifecycle callbacks
