@@ -15,10 +15,12 @@ data class AdError(
         const val DISABLED_CODE = -101
         const val NOT_READY_CODE = -102
         const val THROTTLED_CODE = -103
+        const val NO_CONSENT_CODE = -104
 
         val NetworkUnavailable = AdError(NO_NETWORK_CODE, "No network connection")
         val Disabled = AdError(DISABLED_CODE, "Ad disabled by remote config")
         val NotReady = AdError(NOT_READY_CODE, "Ad not loaded yet")
         val Throttled = AdError(THROTTLED_CODE, "Ad suppressed by frequency cap")
+        val NoConsent = AdError(NO_CONSENT_CODE, "Ads blocked: no user consent / SDK not initialized")
     }
 }

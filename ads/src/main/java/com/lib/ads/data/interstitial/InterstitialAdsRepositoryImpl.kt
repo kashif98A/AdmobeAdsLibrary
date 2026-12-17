@@ -1,6 +1,8 @@
 package com.lib.ads.data.interstitial
 
 import android.app.Activity
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import com.google.android.libraries.ads.mobile.sdk.common.AdRequest
 import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
@@ -25,8 +27,14 @@ import javax.inject.Singleton
 @Singleton
 class InterstitialAdsRepositoryImpl @Inject constructor() : InterstitialAdsRepository {
 
-    private var interstitialAd: InterstitialAd? = null
-    private var lastShownAtMs: Long = 0L
+    // Next-Gen SDK callbacks arrive on a background thread, so shared state is guarded by
+    // [lock] and anything that touches the UI is posted to the main thread.
+    private val lock = Any()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Volatile private var interstitialAd: InterstitialAd? = null
+    @Volatile private var loadedAtMs: Long = 0L
+    @Volatile private var lastShownAtMs: Long = 0L
 
     private val _loadState = MutableStateFlow<AdLoadState<Unit>>(AdLoadState.Idle)
     override val loadState: StateFlow<AdLoadState<Unit>> = _loadState.asStateFlow()
@@ -34,14 +42,25 @@ class InterstitialAdsRepositoryImpl @Inject constructor() : InterstitialAdsRepos
     private val _events = MutableSharedFlow<AdEvent>(extraBufferCapacity = 8)
     override val events: SharedFlow<AdEvent> = _events.asSharedFlow()
 
-    override fun isReady(): Boolean = interstitialAd != null
+    override fun isReady(): Boolean = synchronized(lock) {
+        if (interstitialAd == null) return false
+        if (SystemClock.elapsedRealtime() - loadedAtMs >= AD_EXPIRY_MS) {
+            // Interstitials expire after an hour; drop it so a fresh one can load.
+            interstitialAd = null
+            _loadState.value = AdLoadState.Idle
+            return false
+        }
+        true
+    }
 
     override fun load(adUnitId: String) {
-        if (interstitialAd != null || _loadState.value is AdLoadState.Loading) {
-            AdLogger.d("Interstitial already ready/loading; skipping load")
-            return
+        synchronized(lock) {
+            if (isReady() || _loadState.value is AdLoadState.Loading) {
+                AdLogger.d("Interstitial already ready/loading; skipping load")
+                return
+            }
+            _loadState.value = AdLoadState.Loading
         }
-        _loadState.value = AdLoadState.Loading
         _events.tryEmit(AdEvent.Loading)
         AdLogger.d("Loading interstitial: $adUnitId")
 
@@ -49,16 +68,21 @@ class InterstitialAdsRepositoryImpl @Inject constructor() : InterstitialAdsRepos
             AdRequest.Builder(adUnitId).build(),
             object : AdLoadCallback<InterstitialAd> {
                 override fun onAdLoaded(ad: InterstitialAd) {
-                    interstitialAd = ad
-                    _loadState.value = AdLoadState.Success(Unit)
+                    synchronized(lock) {
+                        interstitialAd = ad
+                        loadedAtMs = SystemClock.elapsedRealtime()
+                        _loadState.value = AdLoadState.Success(Unit)
+                    }
                     _events.tryEmit(AdEvent.Loaded)
                     AdLogger.d("Interstitial loaded")
                 }
 
                 override fun onAdFailedToLoad(adError: LoadAdError) {
-                    interstitialAd = null
                     val mapped = adError.toAdError()
-                    _loadState.value = AdLoadState.Failed(mapped)
+                    synchronized(lock) {
+                        interstitialAd = null
+                        _loadState.value = AdLoadState.Failed(mapped)
+                    }
                     _events.tryEmit(AdEvent.FailedToLoad(mapped))
                     AdLogger.w("Interstitial failed to load: ${mapped.message}")
                 }
@@ -72,19 +96,31 @@ class InterstitialAdsRepositoryImpl @Inject constructor() : InterstitialAdsRepos
         placement: AdPlacement,
         onDismiss: () -> Unit,
     ): Boolean {
-        val ad = interstitialAd
-        if (ad == null) {
-            AdLogger.d("Interstitial not ready for '${placement.key}', continuing")
-            onDismiss()
-            return false
+        // Take the ad atomically: a second show() (e.g. a double tap) finds nothing and just
+        // continues, instead of re-showing it and overwriting the first caller's callback.
+        val ad: InterstitialAd
+        synchronized(lock) {
+            if (!isReady()) {
+                AdLogger.d("Interstitial not ready for '${placement.key}', continuing")
+                onDismiss()
+                return false
+            }
+            val now = SystemClock.elapsedRealtime()
+            val withinCap = lastShownAtMs != 0L && now - lastShownAtMs < minIntervalSeconds * 1000
+            if (withinCap) {
+                AdLogger.d("Interstitial throttled for '${placement.key}', continuing")
+                onDismiss()
+                return false
+            }
+            ad = interstitialAd!!
+            interstitialAd = null
+            _loadState.value = AdLoadState.Idle
         }
 
-        val now = SystemClock.elapsedRealtime()
-        val withinCap = lastShownAtMs != 0L && now - lastShownAtMs < minIntervalSeconds * 1000
-        if (withinCap) {
-            AdLogger.d("Interstitial throttled for '${placement.key}', continuing")
-            onDismiss()
-            return false
+        // onDismiss usually navigates; always run it once, on the main thread.
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun finish() {
+            if (finished.compareAndSet(false, true)) mainHandler.post(onDismiss)
         }
 
         ad.adEventCallback = object : InterstitialAdEventCallback {
@@ -94,18 +130,14 @@ class InterstitialAdsRepositoryImpl @Inject constructor() : InterstitialAdsRepos
             }
 
             override fun onAdDismissedFullScreenContent() {
-                interstitialAd = null
-                _loadState.value = AdLoadState.Idle
                 _events.tryEmit(AdEvent.Dismissed)
-                onDismiss()
+                finish()
             }
 
             override fun onAdFailedToShowFullScreenContent(fullScreenContentError: FullScreenContentError) {
-                interstitialAd = null
-                _loadState.value = AdLoadState.Idle
                 _events.tryEmit(AdEvent.FailedToLoad(fullScreenContentError.toAdError()))
                 AdLogger.w("Interstitial failed to show: ${fullScreenContentError.message}")
-                onDismiss()
+                finish()
             }
 
             override fun onAdImpression() {
@@ -122,7 +154,13 @@ class InterstitialAdsRepositoryImpl @Inject constructor() : InterstitialAdsRepos
     }
 
     override fun clear() {
-        interstitialAd = null
-        _loadState.value = AdLoadState.Idle
+        synchronized(lock) {
+            interstitialAd = null
+            _loadState.value = AdLoadState.Idle
+        }
+    }
+
+    private companion object {
+        const val AD_EXPIRY_MS = 60 * 60 * 1000L
     }
 }

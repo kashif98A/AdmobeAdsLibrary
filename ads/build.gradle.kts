@@ -75,7 +75,9 @@ dependencies {
     // Firebase Remote Config (ad configuration source).
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.config)
-    implementation(libs.firebase.analytics)
+
+    // User Messaging Platform: GDPR/UMP consent before any ad request.
+    implementation(libs.user.messaging.platform)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

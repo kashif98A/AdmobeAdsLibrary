@@ -12,6 +12,7 @@ import com.lib.adsimp.domain.model.AdLoadState
 import com.lib.adsimp.domain.model.AdPlacement
 import com.lib.adsimp.domain.usecase.GetAdsConfigUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -52,10 +53,18 @@ class AdsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private var currentNativeAd: NativeAd? = null
+    private var nativeLoadJob: Job? = null
 
-    /** Load a native medium ad; state is published on [nativeMediumState]. */
-    fun loadNativeMedium() {
-        viewModelScope.launch {
+    /**
+     * Load a native medium ad; state is published on [nativeMediumState]. Does nothing if an
+     * ad is already shown or loading (e.g. on rotation), unless [forceReload] is true.
+     */
+    @JvmOverloads
+    fun loadNativeMedium(forceReload: Boolean = false) {
+        val state = _nativeMediumState.value
+        if (!forceReload && (state is AdLoadState.Success || state is AdLoadState.Loading)) return
+        nativeLoadJob?.cancel()
+        nativeLoadJob = viewModelScope.launch {
             loadNativeMediumAdUseCase().collect { state ->
                 if (state is AdLoadState.Success) {
                     // Release the previously held ad before replacing it.

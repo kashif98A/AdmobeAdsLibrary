@@ -28,6 +28,7 @@ object AdsProvidesModule {
         val settings = remoteConfigSettings {
             // Fetch immediately in debug; throttle in release to respect quotas.
             minimumFetchIntervalInSeconds = if (BuildConfig.DEBUG) 0 else 3600
+            fetchTimeoutInSeconds = 10
         }
         remoteConfig.setConfigSettingsAsync(settings)
         remoteConfig.setDefaultsAsync(AdsRemoteConfigDefaults.asMap())

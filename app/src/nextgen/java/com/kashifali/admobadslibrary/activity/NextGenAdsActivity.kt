@@ -1,5 +1,7 @@
 package com.kashifali.admobadslibrary.activity
 
+import com.lib.ads.data.initializer.AdsInitializer
+import javax.inject.Inject
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.viewModels
@@ -25,10 +27,16 @@ class NextGenAdsActivity : AppCompatActivity() {
     private lateinit var binding: ActivityNextGenAdsBinding
     private val adsViewModel: AdsViewModel by viewModels()
 
+    @Inject
+    lateinit var adsInitializer: AdsInitializer
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityNextGenAdsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        // GDPR/UMP: show the consent form when required, then initialize the SDK.
+        adsInitializer.gatherConsent(this)
 
         // Native medium ad: loads, renders and cleans up automatically.
         binding.nativeMediumAd.bind(adsViewModel, this)

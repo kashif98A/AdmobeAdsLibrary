@@ -16,16 +16,20 @@ class LoadInterstitialAdUseCase @Inject constructor(
     private val adsInitializer: AdsInitializer,
 ) {
     suspend operator fun invoke() {
+        if (!networkMonitor.isConnected()) {
+            AdLogger.d("Offline; skipping interstitial preload")
+            return
+        }
+        // Wait for init first: it refreshes Remote Config before the switches are read.
+        if (!adsInitializer.awaitInitialized()) {
+            AdLogger.d("Ads blocked (no consent / init failed); skipping interstitial preload")
+            return
+        }
         val config = getAdsConfig.current()
         if (!config.isEnabled(AdFormat.INTERSTITIAL)) {
             AdLogger.d("Interstitial disabled by config; skipping preload")
             return
         }
-        if (!networkMonitor.isConnected()) {
-            AdLogger.d("Offline; skipping interstitial preload")
-            return
-        }
-        adsInitializer.awaitInitialized()
         interstitialAdsRepository.load(config.adUnitId(AdFormat.INTERSTITIAL))
     }
 }

@@ -25,18 +25,23 @@ class LoadNativeMediumAdUseCase @Inject constructor(
     private val adsInitializer: AdsInitializer,
 ) {
     operator fun invoke(): Flow<AdLoadState<NativeAd>> = flow {
-        val config = getAdsConfig.current()
-        if (!config.isEnabled(AdFormat.NATIVE_MEDIUM)) {
-            emit(AdLoadState.Failed(AdError.Disabled))
-            return@flow
-        }
         if (!networkMonitor.isConnected()) {
             emit(AdLoadState.Failed(AdError.NetworkUnavailable))
             return@flow
         }
         // Show the loading state right away (covers SDK cold-start) before the request.
         emit(AdLoadState.Loading)
-        adsInitializer.awaitInitialized()
+        // Wait for init first: it refreshes Remote Config, so the switches read below are
+        // the real ones rather than cold-start values.
+        if (!adsInitializer.awaitInitialized()) {
+            emit(AdLoadState.Failed(AdError.NoConsent))
+            return@flow
+        }
+        val config = getAdsConfig.current()
+        if (!config.isEnabled(AdFormat.NATIVE_MEDIUM)) {
+            emit(AdLoadState.Failed(AdError.Disabled))
+            return@flow
+        }
         emitAll(nativeAdsRepository.load(config.adUnitId(AdFormat.NATIVE_MEDIUM)))
     }
 }

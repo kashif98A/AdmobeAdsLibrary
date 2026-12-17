@@ -28,7 +28,9 @@ class NativeAdsRepositoryImpl @Inject constructor() : NativeAdsRepository {
         val callback = object : NativeAdLoaderCallback {
             override fun onNativeAdLoaded(nativeAd: NativeAd) {
                 AdLogger.d("Native ad loaded")
-                trySend(AdLoadState.Success(nativeAd))
+                // If the collector is gone (screen closed mid-load), nobody owns this ad:
+                // destroy it instead of leaking it.
+                if (trySend(AdLoadState.Success(nativeAd)).isFailure) nativeAd.destroy()
                 close()
             }
 

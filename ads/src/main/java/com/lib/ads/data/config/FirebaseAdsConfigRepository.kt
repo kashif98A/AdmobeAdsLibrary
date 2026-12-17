@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -22,14 +23,25 @@ class FirebaseAdsConfigRepository @Inject constructor(
     private val remoteConfig: FirebaseRemoteConfig,
 ) : AdsConfigRepository {
 
-    // Seeded from the in-app Remote Config defaults so callers always have a value.
+    // Seeded from Remote Config (falling back to AdsConfig.DEFAULT for any key whose
+    // default isn't registered yet) so callers always have a usable value.
     private val _config = MutableStateFlow(AdsConfigMapper.fromRemoteConfig(remoteConfig))
 
     override fun observeConfig(): Flow<AdsConfig> = _config.asStateFlow()
 
     override fun currentConfig(): AdsConfig = _config.value
 
-    override suspend fun refresh(): AdsConfig = suspendCancellableCoroutine { cont ->
+    /**
+     * Fetch + activate, waiting at most [FETCH_TIMEOUT_MS]. On timeout or failure the last
+     * activated/default values are kept, so ads are never held up by a slow network.
+     */
+    override suspend fun refresh(): AdsConfig =
+        withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetchAndActivate() } ?: run {
+            AdLogger.w("Remote Config fetch timed out; using current values")
+            currentConfig()
+        }
+
+    private suspend fun fetchAndActivate(): AdsConfig = suspendCancellableCoroutine { cont ->
         remoteConfig.fetchAndActivate().addOnCompleteListener { task ->
             if (!task.isSuccessful) {
                 AdLogger.w("Remote Config fetch failed: ${task.exception?.message}")
@@ -40,5 +52,9 @@ class FirebaseAdsConfigRepository @Inject constructor(
             AdLogger.d("Ads config updated: $config")
             if (cont.isActive) cont.resume(config)
         }
+    }
+
+    private companion object {
+        const val FETCH_TIMEOUT_MS = 5_000L
     }
 }
