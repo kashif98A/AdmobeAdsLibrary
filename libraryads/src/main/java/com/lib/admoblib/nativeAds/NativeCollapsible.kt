@@ -40,6 +40,10 @@ class NativeCollapsible @JvmOverloads constructor(
     private lateinit var Laynative: RelativeLayout
     private var nativeAd: NativeAd? = null
     private var mediaExpanded = true
+
+    /** Incremented by every load and by [onDestroy]; late ads from older requests are dropped. */
+    private var requestId = 0
+    private var destroyed = false
     var adscallback: AdsCallBack? = null
 
     init {
@@ -70,6 +74,8 @@ class NativeCollapsible @JvmOverloads constructor(
         if (context.canLoadAds()) {
             when {
                 status -> {
+                    destroyed = false
+                    val request = ++requestId
                     // Show the shimmer while the ad loads; reveal the ad only on success.
                     Laynative.visibility = View.VISIBLE
                     nativeAdView.visibility = View.GONE
@@ -80,10 +86,13 @@ class NativeCollapsible @JvmOverloads constructor(
                         .setAdChoicesPlacement(NativeAdOptions.ADCHOICES_TOP_LEFT)
                         .build()
                     val adLoader = AdLoader.Builder(activity, admobNativeIds)
-                        .forNativeAd { ad -> bindNativeAd(ad) }
+                        .forNativeAd { ad ->
+                            if (destroyed || request != requestId) ad.destroy() else bindNativeAd(ad)
+                        }
                         .withNativeAdOptions(adOptions)
                         .withAdListener(object : AdListener() {
                             override fun onAdFailedToLoad(loadAdError: LoadAdError) {
+                                if (destroyed || request != requestId) return
                                 Laynative.visibility = View.GONE
                                 NativeShimmer.visibility = View.GONE
                                 NativeShimmer.stopShimmer()
@@ -92,6 +101,7 @@ class NativeCollapsible @JvmOverloads constructor(
                             }
 
                             override fun onAdLoaded() {
+                                if (destroyed || request != requestId) return
                                 Laynative.visibility = View.VISIBLE
                                 NativeShimmer.visibility = View.GONE
                                 NativeShimmer.stopShimmer()
@@ -149,6 +159,8 @@ class NativeCollapsible @JvmOverloads constructor(
         // Same AdChoices corner as a fresh load, so it never sits under the chevron.
         val preloaded = NativeAdPreloader.poll(admobNativeIds, NativeAdOptions.ADCHOICES_TOP_LEFT)
         if (preloaded != null) {
+            destroyed = false
+            requestId++ // ignore any load still in flight
             bindNativeAd(preloaded)
             NativeShimmer.visibility = View.GONE
             NativeShimmer.stopShimmer()
@@ -216,6 +228,8 @@ class NativeCollapsible @JvmOverloads constructor(
     }
 
     fun onDestroy() {
+        destroyed = true
+        requestId++
         NativeShimmer.stopShimmer()
         nativeAd?.destroy()
         nativeAd = null

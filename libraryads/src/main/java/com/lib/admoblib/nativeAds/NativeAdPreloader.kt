@@ -8,6 +8,7 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.nativead.NativeAd
 import com.google.android.gms.ads.nativead.NativeAdOptions
+import com.lib.admoblib.AdsCallBack
 import com.lib.admoblib.isNetworkConnected
 import com.lib.admoblib.utiliz.AdsGate
 
@@ -50,14 +51,21 @@ object NativeAdPreloader {
         context: Context,
         adUnitId: String,
         status: Boolean = true,
-        adChoicesPlacement: Int = NativeAdOptions.ADCHOICES_TOP_RIGHT
+        adChoicesPlacement: Int = NativeAdOptions.ADCHOICES_TOP_RIGHT,
+        callback: AdsCallBack? = null
     ) {
         if (!status) return
-        if (!context.isNetworkConnected()) return
-        if (!AdsGate.canRequestAds(context)) return
+        if (!context.isNetworkConnected() || !AdsGate.canRequestAds(context)) {
+            callback?.onFailedToLoad(null)
+            return
+        }
         val key = key(adUnitId, adChoicesPlacement)
-        if (isReady(adUnitId, adChoicesPlacement) || loading.contains(key)) {
-            Log.d(TAG, "preload skipped, already ready/loading: $key")
+        if (isReady(adUnitId, adChoicesPlacement)) {
+            callback?.onAdLoaded()
+            return
+        }
+        if (loading.contains(key)) {
+            Log.d(TAG, "preload skipped, already loading: $key")
             return
         }
 
@@ -72,12 +80,14 @@ object NativeAdPreloader {
                 cache[key] = Entry(nativeAd, System.currentTimeMillis())
                 loading.remove(key)
                 Log.d(TAG, "preloaded native ready: $key")
+                callback?.onAdLoaded()
             }
             .withNativeAdOptions(options)
             .withAdListener(object : AdListener() {
                 override fun onAdFailedToLoad(error: LoadAdError) {
                     loading.remove(key)
                     Log.d(TAG, "preload failed: $key -> ${error.message}")
+                    callback?.onFailedToLoad(error)
                 }
             })
             .build()

@@ -4,8 +4,6 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -85,9 +83,6 @@ class AdmobNativeAdAdapter(private val param: Param) : RecyclerViewAdapterWrappe
 
     private fun onBindAdViewHolder(holder: RecyclerView.ViewHolder) {
         val adHolder = holder as AdViewHolder
-        Handler(Looper.getMainLooper()).postDelayed({
-            adHolder.nativeShimmer.visibility = View.GONE
-        }, 3000)
 
         if (!adHolder.context.canLoadAds()) {
             adHolder.adContainer.visibility = View.GONE
@@ -95,8 +90,16 @@ class AdmobNativeAdAdapter(private val param: Param) : RecyclerViewAdapterWrappe
         }
         adHolder.adContainer.visibility = View.VISIBLE
         if (param.forceReloadAdOnBind || !adHolder.loaded) {
+            // A recycled holder may still have an older request in flight; only the latest
+            // request may bind into it.
+            val request = ++adHolder.requestId
+            adHolder.nativeShimmer.visibility = View.VISIBLE
             val adLoader = AdLoader.Builder(adHolder.context, param.admobNativeId)
                 .forNativeAd { nativeAd ->
+                    if (request != adHolder.requestId) {
+                        nativeAd.destroy()
+                        return@forNativeAd
+                    }
                     val styles = NativeTemplateStyle.Builder()
                         .withPrimaryTextSize(11f)
                         .withSecondaryTextSize(10f)
@@ -126,6 +129,7 @@ class AdmobNativeAdAdapter(private val param: Param) : RecyclerViewAdapterWrappe
                 .withAdListener(object : AdListener() {
                     override fun onAdFailedToLoad(errorCode: LoadAdError) {
                         Log.e("admobnative", "error: $errorCode")
+                        if (request != adHolder.requestId) return
                         adHolder.adContainer.visibility = View.GONE
                     }
                 })
@@ -133,6 +137,17 @@ class AdmobNativeAdAdapter(private val param: Param) : RecyclerViewAdapterWrappe
                 .build()
             adLoader.loadAd(AdRequest.Builder().build())
         }
+    }
+
+    override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+        if (holder is AdViewHolder) {
+            // Release the ad; the next bind loads a fresh one.
+            holder.requestId++
+            holder.templateSmall.destroyNativeAd()
+            holder.templateMedium.destroyNativeAd()
+            holder.loaded = false
+        }
+        super.onViewRecycled(holder)
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
@@ -166,10 +181,11 @@ class AdmobNativeAdAdapter(private val param: Param) : RecyclerViewAdapterWrappe
             val spl = it.spanSizeLookup
             it.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
                 override fun getSpanSize(position: Int): Int {
+                    // Ads take a full row; content rows keep the app's own span sizes.
                     return if (isAdPosition(position)) {
-                        spl.getSpanSize(position)
+                        it.spanCount
                     } else {
-                        1
+                        spl.getSpanSize(convertAdPosition2OrgPosition(position))
                     }
                 }
             }
@@ -196,7 +212,7 @@ class AdmobNativeAdAdapter(private val param: Param) : RecyclerViewAdapterWrappe
         lateinit var admobNativeId: String
         lateinit var adapter: RecyclerView.Adapter<*>
         var adItemInterval: Int = DEFAULT_AD_ITEM_INTERVAL
-        var forceReloadAdOnBind: Boolean = true
+        var forceReloadAdOnBind: Boolean = false
         var layout: Int = 0
 
         @LayoutRes
@@ -248,6 +264,7 @@ class AdmobNativeAdAdapter(private val param: Param) : RecyclerViewAdapterWrappe
         val nativeShimmer: ShimmerFrameLayout = view.findViewById(R.id.load_native)
         val layNative: RelativeLayout = view.findViewById(R.id.Laynative)
         var loaded = false
+        var requestId = 0
         val adContainer: LinearLayout = view.findViewById(R.id.native_ad_container)
 
         val context: Context

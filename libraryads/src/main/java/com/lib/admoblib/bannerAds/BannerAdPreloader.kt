@@ -29,9 +29,15 @@ import com.lib.admoblib.canLoadAds
 object BannerAdPreloader {
     private const val TAG = "BannerAdPreloader"
 
+    /** Don't serve a preloaded banner older than this. */
+    private const val AD_EXPIRY_MS = 30 * 60 * 1000L
+
     private val cache = HashMap<String, AdView>()
-    private val ready = HashSet<String>()
+    private val readyAt = HashMap<String, Long>()
     private val loading = HashSet<String>()
+
+    /** Standard and collapsible banners are pooled separately so a view never gets the wrong kind. */
+    private fun key(adUnitId: String, collapsible: Boolean) = "$adUnitId#${if (collapsible) "c" else "s"}"
 
     /** Load a banner ahead of time and keep it ready for [adUnitId]. */
     @JvmStatic
@@ -44,29 +50,31 @@ object BannerAdPreloader {
     ) {
         if (!status) return
         if (!activity.canLoadAds()) return
-        if (ready.contains(adUnitId) || loading.contains(adUnitId)) {
-            Log.d(TAG, "preload skipped, already ready/loading: $adUnitId")
+        val key = key(adUnitId, collapsible)
+        if (isReady(adUnitId, collapsible) || loading.contains(key)) {
+            Log.d(TAG, "preload skipped, already ready/loading: $key")
             return
         }
 
-        loading.add(adUnitId)
+        loading.add(key)
         val adView = AdView(activity.applicationContext)
         adView.adUnitId = adUnitId
         adView.setAdSize(adaptiveSize(activity))
         adView.adListener = object : AdListener() {
             override fun onAdLoaded() {
-                ready.add(adUnitId)
-                loading.remove(adUnitId)
-                Log.d(TAG, "preloaded banner ready: $adUnitId")
+                if (!loading.remove(key)) return // already polled/cleared, or a refresh
+                readyAt[key] = System.currentTimeMillis()
+                Log.d(TAG, "preloaded banner ready: $key")
             }
 
             override fun onAdFailedToLoad(error: LoadAdError) {
-                loading.remove(adUnitId)
-                cache.remove(adUnitId)
-                Log.d(TAG, "preload failed: $adUnitId -> ${error.message}")
+                if (!loading.remove(key)) return
+                cache.remove(key)?.destroy()
+                Log.d(TAG, "preload failed: $key -> ${error.message}")
             }
         }
-        cache[adUnitId] = adView
+        cache[key]?.destroy()
+        cache[key] = adView
 
         val request = if (collapsible) {
             val extras = Bundle().apply { putString("collapsible", "bottom") }
@@ -77,29 +85,44 @@ object BannerAdPreloader {
         adView.loadAd(request)
     }
 
-    /** True when a preloaded, loaded banner is ready to be shown for [adUnitId]. */
+    /** True when a fresh, loaded banner is ready to be shown for [adUnitId]. */
     @JvmStatic
-    fun isReady(adUnitId: String): Boolean = ready.contains(adUnitId) && cache[adUnitId] != null
+    @JvmOverloads
+    fun isReady(adUnitId: String, collapsible: Boolean = false): Boolean {
+        val key = key(adUnitId, collapsible)
+        val at = readyAt[key] ?: return false
+        if (System.currentTimeMillis() - at >= AD_EXPIRY_MS) {
+            readyAt.remove(key)
+            cache.remove(key)?.destroy()
+            return false
+        }
+        return cache[key] != null
+    }
 
     /**
      * Take (and remove) the ready banner for [adUnitId], detached from any parent,
      * or null if none is ready. The caller becomes the owner and must destroy it.
      */
     @JvmStatic
-    fun poll(adUnitId: String): AdView? {
-        if (!ready.contains(adUnitId)) return null
-        val view = cache.remove(adUnitId) ?: return null
-        ready.remove(adUnitId)
+    @JvmOverloads
+    fun poll(adUnitId: String, collapsible: Boolean = false): AdView? {
+        if (!isReady(adUnitId, collapsible)) return null
+        val key = key(adUnitId, collapsible)
+        readyAt.remove(key)
+        val view = cache.remove(key) ?: return null
         (view.parent as? ViewGroup)?.removeView(view)
         return view
     }
 
-    /** Destroy and drop the ready banner for [adUnitId]. */
+    /** Destroy and drop the ready banners for [adUnitId] (standard and collapsible). */
     @JvmStatic
     fun clear(adUnitId: String) {
-        cache.remove(adUnitId)?.destroy()
-        ready.remove(adUnitId)
-        loading.remove(adUnitId)
+        for (c in listOf(false, true)) {
+            val key = key(adUnitId, c)
+            cache.remove(key)?.destroy()
+            readyAt.remove(key)
+            loading.remove(key)
+        }
     }
 
     /** Destroy and drop every cached banner. */
@@ -107,7 +130,7 @@ object BannerAdPreloader {
     fun clearAll() {
         cache.values.forEach { it.destroy() }
         cache.clear()
-        ready.clear()
+        readyAt.clear()
         loading.clear()
     }
 

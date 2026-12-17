@@ -8,81 +8,47 @@ import android.view.View
 import android.widget.RelativeLayout
 import androidx.constraintlayout.widget.ConstraintLayout
 import com.facebook.shimmer.ShimmerFrameLayout
-import com.google.android.gms.ads.AdListener
-import com.google.android.gms.ads.AdLoader
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.LoadAdError
 import com.lib.admoblib.AdsCallBack
 import com.lib.admoblib.databinding.SmellNativeLayoutBinding
-import com.lib.admoblib.canLoadAds
 
-
+/**
+ * Medium native view with an explicit two-step flow: [preloadAd] warms an ad into
+ * [NativeAdPreloader], then [showCachedAd] shows it. The view owns the ad it shows, so
+ * another screen can't destroy it, and it is released in [onDestroy].
+ */
 class NativeMediumPreload @JvmOverloads constructor(
-context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
+    context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 ) : ConstraintLayout(context, attrs, defStyleAttr) {
 
-    lateinit var binding: SmellNativeLayoutBinding
-    private lateinit var nativetemplate: TemplateView
-    private lateinit var NativeShimmer: ShimmerFrameLayout
-    private lateinit var Laynative: RelativeLayout
+    val binding: SmellNativeLayoutBinding =
+        SmellNativeLayoutBinding.inflate(LayoutInflater.from(context), this, true)
+    private val nativetemplate: TemplateView get() = binding.myTemplate
+    private val nativeShimmer: ShimmerFrameLayout get() = binding.footer.shimmerContainerNative
+    private val layNative: RelativeLayout get() = binding.Laynative
     var adscallback: AdsCallBack? = null
-
-    init {
-        initAdmob()
-    }
-
-    private fun initAdmob() {
-        val inflater = LayoutInflater.from(context)
-        binding = SmellNativeLayoutBinding.inflate(inflater, this, true)
-        nativetemplate = binding.myTemplate
-        NativeShimmer = binding.footer.shimmerContainerNative
-        Laynative = binding.Laynative
-    }
+    private var adUnitId: String? = null
 
     fun preloadAd(activity: Activity, admobNativeIds: String, status: Boolean) {
-        if (context.canLoadAds()) {
-            when(status){
-                true->{
-                    val adLoader = AdLoader.Builder(activity, admobNativeIds)
-                        .forNativeAd { nativeAd ->
-                            AdCache.setNativeAd(nativeAd)
-                            adscallback?.onAdLoaded()
-                        }
-                        .withAdListener(object : AdListener() {
-                            override fun onAdFailedToLoad(loadAdError: LoadAdError) {
-                                super.onAdFailedToLoad(loadAdError)
-                                adscallback?.onFailedToLoad(loadAdError)
-                            }
-                        })
-                        .build()
-
-                    adLoader.loadAd(AdRequest.Builder().build())
-                }
-                false->{
-
-                    NativeShimmer.visibility = View.GONE
-                    Laynative.visibility = View.GONE
-                }
-            }
-
+        if (!status) {
+            nativeShimmer.visibility = View.GONE
+            layNative.visibility = View.GONE
+            return
         }
+        adUnitId = admobNativeIds
+        NativeAdPreloader.preload(activity, admobNativeIds, true, callback = adscallback)
     }
 
     fun showCachedAd() {
-        val cachedAd = AdCache.getCachedAd()
+        val cachedAd = adUnitId?.let { NativeAdPreloader.poll(it) }
         if (cachedAd != null) {
-            val styles = NativeTemplateStyle.Builder().build()
-            nativetemplate.setStyles(styles)
-            nativetemplate.setNativeAd(cachedAd)
-
-            NativeShimmer.visibility = View.GONE
-            NativeShimmer.stopShimmer()
+            nativetemplate.setStyles(NativeTemplateStyle.Builder().build())
+            nativetemplate.setNativeAd(cachedAd) // destroys the previously shown ad
+            nativeShimmer.stopShimmer()
+            nativeShimmer.visibility = View.GONE
             nativetemplate.visibility = View.VISIBLE
-            Laynative.visibility = View.VISIBLE
-            println("NativeMedium: Cached ad is now displayed.")
+            layNative.visibility = View.VISIBLE
         } else {
-            Laynative.visibility = View.GONE
-            println("NativeMedium: No cached ad available to display.")
+            layNative.visibility = View.GONE
         }
     }
 
@@ -92,16 +58,15 @@ context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     // Lifecycle management
     fun onResume() {
-        NativeShimmer.startShimmer()
+        if (nativeShimmer.visibility == View.VISIBLE) nativeShimmer.startShimmer()
     }
 
     fun onPause() {
-        NativeShimmer.stopShimmer()
+        nativeShimmer.stopShimmer()
     }
 
     fun onDestroy() {
-        NativeShimmer.stopShimmer()
-        AdCache.clear()  // Clear cached ad on destroy
+        nativeShimmer.stopShimmer()
+        nativetemplate.destroyNativeAd() // only this view's ad, never another screen's
     }
 }
-

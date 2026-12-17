@@ -44,6 +44,11 @@ class AdaptiveBanner @JvmOverloads constructor(
             when {
                 status -> {
                     Tools.hideNavigationBar(activity)
+                    // Show the shimmer again: a previous failure may have hidden the banner.
+                    laybanner?.visibility = View.VISIBLE
+                    footer?.visibility = View.VISIBLE
+                    footer?.startShimmer()
+                 adView?.destroy() // release the previous banner before replacing it
                  adView = AdView(activity)
                 adView?.adUnitId = bannerId
                 adContainerView?.removeAllViews()
@@ -128,6 +133,7 @@ class AdaptiveBanner @JvmOverloads constructor(
         val preloaded = BannerAdPreloader.poll(bannerId)
         if (preloaded != null) {
             Tools.hideNavigationBar(activity)
+            adView?.destroy() // release the previous banner before replacing it
             adView = preloaded
             adContainerView?.removeAllViews()
             adContainerView?.addView(preloaded)
@@ -162,4 +168,20 @@ class AdaptiveBanner @JvmOverloads constructor(
         adView = null  // Set to null to release reference and prevent memory leaks
     }
 
+
+    /** Release the banner automatically when the hosting Activity goes away. */
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        val host = findHostActivity()
+        if (host == null || host.isFinishing || host.isDestroyed) destroyAdView()
+    }
+
+    private fun findHostActivity(): Activity? {
+        var ctx: Context? = context
+        while (ctx is android.content.ContextWrapper) {
+            if (ctx is Activity) return ctx
+            ctx = ctx.baseContext
+        }
+        return null
+    }
 }

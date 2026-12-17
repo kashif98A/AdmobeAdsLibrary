@@ -20,6 +20,6 @@ class LoadAdsFragment : InterstitialLoaderActivity() {
 
     companion object {
         val TAG: String = LoadAdsFragment::class.java.name
-        var mutableLiveData: MutableLiveData<MyData> = MutableLiveData()
+        var mutableLiveData: MutableLiveData<MyData> = SingleLiveEvent()
     }
 }

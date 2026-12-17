@@ -57,6 +57,7 @@ class CollapsibleBannerTop @JvmOverloads constructor(
         if (context.canLoadAds()) {
             if (status) {
                 Tools.hideNavigationBar(context)
+                adView?.destroy() // release the previous banner before replacing it
                 adView = AdView(context)
                 // Stay hidden while the ad is loading; the container is only revealed
                 // once onAdLoaded fires. This avoids an empty/blank banner space.
@@ -139,5 +140,21 @@ class CollapsibleBannerTop @JvmOverloads constructor(
 
     fun bannerAdsCallback(callback: AdsCallBack?) {
         adscallback = callback
+    }
+
+    /** Release the banner automatically when the hosting Activity goes away. */
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        val host = findHostActivity()
+        if (host == null || host.isFinishing || host.isDestroyed) destroyAdView()
+    }
+
+    private fun findHostActivity(): Activity? {
+        var ctx: Context? = context
+        while (ctx is android.content.ContextWrapper) {
+            if (ctx is Activity) return ctx
+            ctx = ctx.baseContext
+        }
+        return null
     }
 }
