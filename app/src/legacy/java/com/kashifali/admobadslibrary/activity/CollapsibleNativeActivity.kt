@@ -21,20 +21,26 @@ class CollapsibleNativeActivity : AppCompatActivity() {
         binding.nativeCollapsible.loadNativeCollapsible(
             this, getString(R.string.NativeMain), true
         )
+        binding.nativeCollapsibleCenter.loadNativeCollapsibleCenter(
+            this, getString(R.string.NativeMain), true
+        )
     }
 
     override fun onResume() {
         super.onResume()
         binding.nativeCollapsible.onResume()
+        binding.nativeCollapsibleCenter.onResume()
     }
 
     override fun onPause() {
         super.onPause()
         binding.nativeCollapsible.onPause()
+        binding.nativeCollapsibleCenter.onPause()
     }
 
     override fun onDestroy() {
         super.onDestroy()
         binding.nativeCollapsible.onDestroy()
+        binding.nativeCollapsibleCenter.onDestroy()
     }
 }

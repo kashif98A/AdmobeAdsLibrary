@@ -18,6 +18,15 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- Collapsible native with media in the middle, anchored at the top -->
+    <com.lib.admoblib.nativeAds.NativeCollapsibleCenter
+        android:id="@+id/nativeCollapsibleCenter"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <!-- Collapsible native anchored at the bottom (expands upward) -->
     <com.lib.admoblib.nativeAds.NativeCollapsible
         android:id="@+id/nativeCollapsible"
